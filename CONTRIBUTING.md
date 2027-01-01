@@ -4,7 +4,8 @@ This fork is maintained as the MTG operator-ready fork of `mcp-cli`.
 
 ## Development Setup
 
-Install dependencies with the locked Bun manifest:
+Use Bun 1.3.14 and Node.js 24 with `npx` to match CI. From the checkout, install
+the locked dependencies.
 
 ```bash
 bun install --frozen-lockfile
@@ -17,10 +18,22 @@ Run these before opening a pull request:
 ```bash
 bun run typecheck
 bun run lint
-bun test --timeout 60000 tests/config.test.ts tests/output.test.ts tests/client.test.ts tests/errors.test.ts tests/filter.test.ts tests/grep.test.ts tests/cli-errors.test.ts
-bun test --timeout 60000 tests/integration/
+bun run test:unit
+bun run test:integration
 bun run build:all
 ```
+
+## Adding Tests
+
+Put unit tests in `tests/` and integration tests in `tests/integration/`. Both
+suites discover `*.test.ts` files recursively. The unit script excludes the
+integration directory. Adding a test requires no changes to file lists or CI.
+
+`bun run test` runs both suites together. The two scripts above run them
+separately in CI and before releases, using the same per-test timeout from
+`package.json`. Integration tests use a temporary directory and a loopback HTTP
+server. `npx` needs npm registry access to install the pinned filesystem server
+on a cold cache.
 
 ## Pull Request Expectations
 

@@ -1,14 +1,13 @@
 /**
- * Integration tests for CLI commands using the filesystem MCP server
- *
- * These tests spawn the actual CLI and test against a real MCP server.
- * They require npx and @modelcontextprotocol/server-filesystem to be available.
+ * Run the actual CLI against a temporary filesystem and a loopback HTTP server.
  */
 
 import { describe, test, expect, beforeAll, afterAll } from 'bun:test';
 import { mkdtemp, writeFile, rm, mkdir, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 
 async function runProcess(
   args: string[],
@@ -63,7 +62,11 @@ describe('CLI Integration Tests', () => {
         mcpServers: {
           filesystem: {
             command: 'npx',
-            args: ['-y', '@modelcontextprotocol/server-filesystem', tempDir],
+            args: [
+              '-y',
+              '@modelcontextprotocol/server-filesystem@2.6.0',
+              tempDir,
+            ],
             env: {
               npm_config_registry: 'https://registry.npmjs.org',
             },
@@ -307,35 +310,46 @@ describe('CLI Integration Tests', () => {
   });
 });
 
-/**
- * HTTP Transport Integration Tests
- *
- * These tests verify HTTP-based MCP server connectivity
- * using the deepwiki.com public MCP server.
- */
 describe('HTTP Transport Integration Tests', () => {
   let tempDir: string;
   let configPath: string;
+  let http: Bun.Server<undefined>;
 
   beforeAll(async () => {
-    // Create temp directory for config
     tempDir = await mkdtemp(join(tmpdir(), 'mcp-cli-http-test-'));
+    http = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      async fetch(request) {
+        if (request.method !== 'POST') return new Response(null, { status: 405 });
 
-    // Create config with HTTP-based MCP server
+        const server = new McpServer({ name: 'fixture', version: '1.0.0' });
+        server.registerTool('search_docs', {}, () => ({ content: [] }));
+        const transport = new WebStandardStreamableHTTPServerTransport({
+          enableJsonResponse: true,
+        });
+        await server.connect(transport);
+        try {
+          return await transport.handleRequest(request);
+        } finally {
+          await server.close();
+        }
+      },
+    });
+
     configPath = join(tempDir, 'mcp_servers.json');
     await writeFile(
       configPath,
       JSON.stringify({
         mcpServers: {
-          deepwiki: {
-            url: 'https://mcp.deepwiki.com/mcp',
-          },
+          library: { url: new URL('/mcp', http.url).href },
         },
       })
     );
   });
 
   afterAll(async () => {
+    await http.stop(true);
     await rm(tempDir, { recursive: true, force: true });
   });
 
@@ -355,18 +369,20 @@ describe('HTTP Transport Integration Tests', () => {
       const result = await runCli([]);
 
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('deepwiki');
+      expect(result.stdout).toContain('library');
+      expect(result.stdout).toContain('search_docs');
     });
 
   });
 
   describe('info command with HTTP server', () => {
     test('shows HTTP server details', async () => {
-      const result = await runCli(['info', 'deepwiki']);
+      const result = await runCli(['info', 'library']);
 
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('Server:');
-      expect(result.stdout).toContain('deepwiki');
+      expect(result.stdout).toContain('library');
+      expect(result.stdout).toContain('search_docs');
       expect(result.stdout).toContain('Transport:');
       expect(result.stdout).toContain('HTTP');
     });
@@ -378,7 +394,8 @@ describe('HTTP Transport Integration Tests', () => {
       const result = await runCli(['grep', '*']);
 
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain('deepwiki');
+      expect(result.stdout).toContain('library');
+      expect(result.stdout).toContain('search_docs');
     });
   });
 });

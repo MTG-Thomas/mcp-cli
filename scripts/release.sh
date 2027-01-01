@@ -96,11 +96,17 @@ EOF
 
 # Run the same local gates expected before releasing
 echo "Running verification..."
-"$BUN_BIN" run typecheck
-"$BUN_BIN" run lint
-"$BUN_BIN" test --timeout 60000 tests/config.test.ts tests/output.test.ts tests/client.test.ts tests/errors.test.ts tests/filter.test.ts tests/grep.test.ts tests/cli-errors.test.ts
-"$BUN_BIN" test --timeout 60000 tests/integration/
-"$BUN_BIN" run build:all
+(
+    # Nested package scripts invoke bun by name, even when BUN_BIN is a path.
+    if [[ "$BUN_BIN" == */* ]]; then
+        export PATH="${BUN_BIN%/*}:$PATH"
+    fi
+    "$BUN_BIN" run typecheck
+    "$BUN_BIN" run lint
+    "$BUN_BIN" run test:unit
+    "$BUN_BIN" run test:integration
+    "$BUN_BIN" run build:all
+)
 
 echo -e "${GREEN}Verification passed!${NC}"
 

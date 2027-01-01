@@ -6,7 +6,8 @@
 
 - [ ] `bun run typecheck`
 - [ ] `bun run lint`
-- [ ] `bun run test`
+- [ ] `bun run test:unit`
+- [ ] `bun run test:integration`
 - [ ] `bun run build:all`
 
 ## Release or Security Notes
