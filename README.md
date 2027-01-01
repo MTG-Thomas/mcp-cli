@@ -552,12 +552,13 @@ The CLI includes **automatic retry with exponential backoff** for transient fail
 
 ### Prerequisites
 
-- [Bun](https://bun.sh/) >= 1.0.0
+- [Bun](https://bun.sh/) >= 1.0.0 to run the CLI from source
+- For tests, use the [Bun and Node.js versions used in CI](CONTRIBUTING.md#development-setup).
 
 ### Setup
 
 ```bash
-bun install https://github.com/MTG-Thomas/mcp-cli
+bun install --frozen-lockfile
 ```
 
 ### Commands
@@ -574,13 +575,11 @@ bun run lint
 bun run lint:fix
 
 # Run all tests (unit + integration)
-bun test
+bun run test
 
-# Run only unit tests (fast)
-bun test tests/config.test.ts tests/output.test.ts tests/client.test.ts
-
-# Run integration tests (requires MCP server, ~35s)
-bun test tests/integration/
+# Run each suite separately, as in CI
+bun run test:unit
+bun run test:integration
 
 # Build single executable
 bun run build
@@ -588,6 +587,9 @@ bun run build
 # Build for all platforms
 bun run build:all
 ```
+
+See [Adding Tests](CONTRIBUTING.md#adding-tests) for test placement and local
+server setup.
 
 ### Local Testing
 
